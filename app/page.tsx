@@ -1,6 +1,9 @@
+import HeroImage from "@/components/HeroImage";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import { categories, products } from "@/lib/products";
+
+
 
 const trust = [
   { icon: "✅", title: "Certified organic", text: "Every product shows its certification and origin." },
@@ -41,13 +44,7 @@ export default function Home() {
               </Link>
             </div>
           </div>
-          <div className="relative mx-auto flex h-72 w-72 items-center justify-center rounded-full bg-mustard shadow-soft sm:h-96 sm:w-96">
-            <span className="text-8xl sm:text-9xl">🍯</span>
-            <span className="absolute left-2 top-10 text-5xl sm:text-6xl">🌾</span>
-            <span className="absolute bottom-8 right-0 text-5xl sm:text-6xl">🥜</span>
-            <span className="absolute bottom-2 left-10 text-4xl sm:text-5xl">🌿</span>
-            <span className="absolute right-4 top-6 text-4xl sm:text-5xl">🍵</span>
-          </div>
+          <HeroImage />
         </div>
       </section>
 

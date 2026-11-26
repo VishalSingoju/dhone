@@ -27,7 +27,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="border-t border-white/10 py-5 text-center text-xs text-mustard-cream/60">
-        © {new Date().getFullYear()} Dhone Organic Store · Demo build
+        © {new Date().getFullYear()} Dhone Organics · <a href="https://dozzi.in" className="text-mustard-cream/80 hover:text-mustard-cream">Built By Dozzi</a>
       </div>
     </footer>
   );

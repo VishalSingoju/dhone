@@ -1,4 +1,4 @@
-export const CURRENCY = "$";
+export const CURRENCY = "₹";
 
 export type Product = {
   slug: string;
@@ -30,10 +30,10 @@ export const products: Product[] = [
     slug: "organic-brown-rice",
     name: "Organic Brown Rice",
     category: "Grains & Pulses",
-    price: 6.5,
+    price: 100,
     unit: "1 kg",
     emoji: "🍚",
-    origin: "Punjab farms",
+    origin: "Telangana",
     certification: "India Organic",
     description:
       "Whole-grain brown rice, unpolished and naturally nutty. Grown without synthetic pesticides and packed within days of milling.",
