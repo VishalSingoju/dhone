@@ -15,7 +15,7 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const { user, profile } = await getSessionUser();
-  if (!user) redirect("/login?next=/admin");
+  if (!user) redirect("/admin/login");
 
   if (profile?.role !== "admin") {
     return (
@@ -29,7 +29,7 @@ export default async function AdminLayout({
           {`update public.profiles set role = 'admin' where email = '${user.email ?? ""}';`}
         </pre>
         <div className="mt-6 flex justify-center gap-3">
-          <Link href="/login?next=/admin" className="btn-primary">
+          <Link href="/admin/login" className="btn-primary">
             Switch account
           </Link>
           <Link href="/" className="btn-secondary">
