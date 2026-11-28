@@ -442,3 +442,20 @@ begin
   return v_new_qty;
 end;
 $$;
+
+-- Table & function grants for Supabase PostgREST roles
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.categories, public.products, public.product_variants to anon, authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.addresses, public.carts, public.cart_items to authenticated;
+grant select on public.orders, public.order_items to authenticated;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
+grant execute on function public.is_admin() to anon, authenticated;
+revoke execute on function public.place_order(uuid, text, text, text, jsonb, jsonb, integer, integer) from public, anon, authenticated;
+revoke execute on function public.cancel_order(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.adjust_variant_stock(uuid, integer, text, text, uuid) from public, anon, authenticated;
+grant execute on function public.place_order(uuid, text, text, text, jsonb, jsonb, integer, integer) to service_role;
+grant execute on function public.cancel_order(uuid, uuid) to service_role;
+grant execute on function public.adjust_variant_stock(uuid, integer, text, text, uuid) to service_role;
