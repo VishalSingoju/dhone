@@ -56,7 +56,7 @@ export const content = {
   newsletter: {
     title: "Get 10% off your first basket",
     text: "Join the Dhone list for seasonal picks and farm stories.",
-    placeholder: "you@ihouh.com",
+    placeholder: "you@example.com",
     button: "Join",
   },
 

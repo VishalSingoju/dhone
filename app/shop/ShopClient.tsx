@@ -1,13 +1,25 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import ProductCard from "@/components/ProductCard";
-import { categories, products } from "@/lib/products";
+import type { Category, Product } from "@/lib/catalog";
 
-export default function ShopClient() {
+function minPrice(p: Product): number {
+  if (p.variants.length === 0) return 0;
+  return Math.min(...p.variants.map((v) => v.price_paise));
+}
+
+export default function ShopClient({
+  categories,
+  products,
+}: {
+  categories: Category[];
+  products: Product[];
+}) {
   const params = useSearchParams();
-  const [cat, setCat] = useState(params.get("cat") ?? "All");
+  const router = useRouter();
+  const cat = params.get("cat") ?? "All";
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("popular");
 
@@ -15,16 +27,16 @@ export default function ShopClient() {
     let out = products.filter(
       (p) =>
         (cat === "All" || p.category === cat) &&
-        (p.name + p.category + p.tags.join(" "))
+        (p.name + " " + p.category + " " + p.tags.join(" "))
           .toLowerCase()
           .includes(q.toLowerCase())
     );
-    if (sort === "low") out = [...out].sort((a, b) => a.price - b.price);
-    if (sort === "high") out = [...out].sort((a, b) => b.price - a.price);
+    if (sort === "low") out = [...out].sort((a, b) => minPrice(a) - minPrice(b));
+    if (sort === "high") out = [...out].sort((a, b) => minPrice(b) - minPrice(a));
     if (sort === "popular")
-      out = [...out].sort((a, b) => Number(!!b.bestseller) - Number(!!a.bestseller));
+      out = [...out].sort((a, b) => Number(b.bestseller) - Number(a.bestseller));
     return out;
-  }, [cat, q, sort]);
+  }, [products, cat, q, sort]);
 
   const chips = ["All", ...categories.map((c) => c.name)];
 
@@ -57,7 +69,12 @@ export default function ShopClient() {
         {chips.map((c) => (
           <button
             key={c}
-            onClick={() => setCat(c)}
+            onClick={() =>
+              router.replace(
+                c === "All" ? "/shop" : `/shop?cat=${encodeURIComponent(c)}`,
+                { scroll: false }
+              )
+            }
             className={`rounded-full px-4 py-2 text-sm font-medium transition ${
               cat === c
                 ? "bg-mustard text-mud-deep"
@@ -76,7 +93,7 @@ export default function ShopClient() {
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {list.map((p) => (
-            <ProductCard key={p.slug} product={p} />
+            <ProductCard key={p.id} product={p} />
           ))}
         </div>
       )}

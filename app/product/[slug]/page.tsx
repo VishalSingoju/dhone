@@ -1,25 +1,31 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
+import MediaThumb from "@/components/MediaThumb";
 import ProductCard from "@/components/ProductCard";
-import { formatPrice, getProduct, products } from "@/lib/products";
+import { getProductBySlug, getProducts } from "@/lib/catalog";
 
-export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
-}
+export const dynamic = "force-dynamic";
 
-export function generateMetadata({ params }: { params: { slug: string } }) {
-  const p = getProduct(params.slug);
+export async function generateMetadata({ params }: { params: { slug: string } }) {
+  const p = await getProductBySlug(params.slug);
   return { title: p ? `${p.name} | Dhone` : "Dhone" };
 }
 
-export default function ProductPage({ params }: { params: { slug: string } }) {
-  const p = getProduct(params.slug);
+export default async function ProductPage({
+  params,
+}: {
+  params: { slug: string };
+}) {
+  const [p, all] = await Promise.all([
+    getProductBySlug(params.slug),
+    getProducts(),
+  ]);
   if (!p) notFound();
 
-  const related = products
+  const related = all
     .filter((x) => x.category === p.category && x.slug !== p.slug)
-    .concat(products.filter((x) => x.category !== p.category))
+    .concat(all.filter((x) => x.category !== p.category))
     .slice(0, 4);
 
   return (
@@ -29,18 +35,21 @@ export default function ProductPage({ params }: { params: { slug: string } }) {
       </Link>
 
       <div className="mt-6 grid gap-10 md:grid-cols-2">
-        <div className="flex h-80 items-center justify-center rounded-card bg-mustard-cream text-[9rem] shadow-soft md:h-[28rem]">
-          {p.emoji}
+        <div className="flex h-80 items-center justify-center overflow-hidden rounded-card bg-mustard-cream text-[9rem] shadow-soft md:h-[28rem]">
+          <MediaThumb
+            src={p.image_url}
+            alt={p.name}
+            fallback={p.emoji}
+            imgClassName="h-full w-full object-cover"
+          />
         </div>
 
         <div>
           <span className="badge">{p.certification}</span>
           <h1 className="mt-4 text-4xl font-bold">{p.name}</h1>
-          <p className="mt-1 text-mud">{p.unit}</p>
-          <p className="mt-4 text-3xl font-bold text-mud">{formatPrice(p.price)}</p>
           <p className="mt-5 text-mud-deep">{p.description}</p>
 
-          <AddToCart slug={p.slug} />
+          <AddToCart product={p} />
 
           <dl className="mt-10 grid grid-cols-2 gap-4 rounded-card bg-white p-5 text-sm shadow-soft">
             <div>
@@ -66,7 +75,7 @@ export default function ProductPage({ params }: { params: { slug: string } }) {
       <h2 className="mt-20 text-2xl font-bold">You may also like</h2>
       <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {related.map((r) => (
-          <ProductCard key={r.slug} product={r} />
+          <ProductCard key={r.id} product={r} />
         ))}
       </div>
     </div>

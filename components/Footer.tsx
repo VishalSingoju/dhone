@@ -1,17 +1,18 @@
 import Link from "next/link";
+import { content } from "@/lib/content";
 
 export default function Footer() {
   return (
     <footer className="mt-24 bg-mud text-mustard-cream">
       <div className="container-x grid gap-10 py-14 sm:grid-cols-3">
         <div>
-          <p className="font-heading text-3xl font-bold text-mustard">Dhone</p>
+          <p className="font-heading text-3xl font-bold text-mustard">{content.brandName}</p>
           <p className="mt-3 max-w-xs text-sm text-mustard-cream/80">
-            Pure, certified-organic food from farms we know, delivered with care.
+            {content.footer.tagline}
           </p>
         </div>
         <div className="text-sm">
-          <p className="mb-3 font-semibold text-white">Shop</p>
+          <p className="mb-3 font-semibold text-white">{content.footer.shopHeading}</p>
           <ul className="space-y-2 text-mustard-cream/80">
             <li><Link href="/shop">All products</Link></li>
             <li><Link href="/shop?cat=Honey%20%26%20Sweeteners">Honey &amp; sweeteners</Link></li>
@@ -19,10 +20,10 @@ export default function Footer() {
           </ul>
         </div>
         <div className="text-sm">
-          <p className="mb-3 font-semibold text-white">Say hello</p>
+          <p className="mb-3 font-semibold text-white">{content.footer.contactHeading}</p>
           <ul className="space-y-2 text-mustard-cream/80">
-            <li>hello@dhone.example</li>
-            <li>Mon–Sat, 9am–6pm</li>
+            <li>{content.footer.email}</li>
+            <li>{content.footer.hours}</li>
           </ul>
         </div>
       </div>
