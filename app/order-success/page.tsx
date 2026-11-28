@@ -5,9 +5,10 @@ export const metadata = { title: "Order placed | Dhone" };
 export default function OrderSuccess({
   searchParams,
 }: {
-  searchParams: { order?: string };
+  searchParams: { order?: string; email?: string };
 }) {
   const orderNumber = searchParams.order;
+  const emailFailed = searchParams.email === "failed";
 
   return (
     <div className="container-x py-24 text-center">
@@ -21,7 +22,9 @@ export default function OrderSuccess({
         </p>
       )}
       <p className="mx-auto mt-3 max-w-md text-mud">
-        Your order has been recorded and a confirmation email is on its way.
+        {emailFailed
+          ? "Your order is saved, but the confirmation email could not be sent right now (check Resend domain/API key or email_logs in /admin/orders)."
+          : "Your order has been recorded and a confirmation email is on its way."}
       </p>
       <div className="mt-8 flex justify-center gap-4">
         <Link href="/shop" className="btn-primary">

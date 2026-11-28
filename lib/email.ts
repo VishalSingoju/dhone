@@ -91,7 +91,7 @@ export async function sendOrderConfirmation(orderId: string): Promise<{
     .map((part) => escapeHtml(String(part)))
     .join(", ");
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
   const html = `
   <div style="background:#FFFCF2;padding:24px;font-family:system-ui,sans-serif;color:#3B2A1A;">
     <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #FFF6D6;">

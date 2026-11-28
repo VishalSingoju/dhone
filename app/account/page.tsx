@@ -12,7 +12,10 @@ export default async function AccountPage() {
   const supabase = createServerSupabase();
   if (!supabase) redirect("/login");
 
-  const [{ data: addresses }, { data: orders }] = await Promise.all([
+  const [
+    { data: addresses, error: addrError },
+    { data: orders, error: ordersError },
+  ] = await Promise.all([
     supabase
       .from("addresses")
       .select("id, label, recipient_name, phone, line1, line2, city, state, postal_code")
@@ -26,6 +29,8 @@ export default async function AccountPage() {
       .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
   ]);
+
+  const loadError = ordersError?.message || addrError?.message || "";
 
   return (
     <AccountClient
@@ -41,6 +46,7 @@ export default async function AccountPage() {
       }
       initialAddresses={(addresses ?? []) as AccountAddress[]}
       initialOrders={(orders ?? []) as unknown as AccountOrder[]}
+      loadError={loadError}
     />
   );
 }

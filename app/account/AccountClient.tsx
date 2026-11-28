@@ -41,11 +41,13 @@ export default function AccountClient({
   initialProfile,
   initialAddresses,
   initialOrders,
+  loadError = "",
 }: {
   userId: string;
   initialProfile: UserProfile;
   initialAddresses: AccountAddress[];
   initialOrders: AccountOrder[];
+  loadError?: string;
 }) {
   const router = useRouter();
   const [fullName, setFullName] = useState(initialProfile.full_name);
@@ -238,9 +240,22 @@ export default function AccountClient({
 
         <section className="lg:col-span-2">
           <h2 className="text-2xl font-bold">Order history</h2>
+          {loadError && (
+            <p className="mt-3 rounded-btn bg-mustard-cream p-3 text-sm text-clay">
+              Could not load account data: {loadError}
+            </p>
+          )}
           {initialOrders.length === 0 ? (
             <div className="card mt-4 p-8 text-center text-mud">
-              No orders yet. <Link href="/shop" className="underline">Browse the shop</Link>
+              <p>
+                No orders linked to this account yet.{" "}
+                <Link href="/shop" className="underline">
+                  Browse the shop
+                </Link>
+              </p>
+              <p className="mt-2 text-xs text-mud/70">
+                Orders placed as a guest before signing in are not automatically attached to your account.
+              </p>
             </div>
           ) : (
             <ul className="mt-4 space-y-4">

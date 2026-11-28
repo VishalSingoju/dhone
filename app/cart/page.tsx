@@ -97,14 +97,21 @@ export default function CartPage() {
           saveAddress: isSignedIn && saveAddress,
         }),
       });
-      const data = (await res.json()) as { orderNumber?: string; error?: string };
+      const data = (await res.json()) as {
+        orderNumber?: string;
+        emailSent?: boolean;
+        error?: string;
+      };
       if (!res.ok) {
         setError(data.error ?? "Failed to place order.");
         setSubmitting(false);
         return;
       }
       clear();
-      router.push(`/order-success?order=${encodeURIComponent(data.orderNumber ?? "")}`);
+      const emailState = data.emailSent ? "sent" : "failed";
+      router.push(
+        `/order-success?order=${encodeURIComponent(data.orderNumber ?? "")}&email=${emailState}`
+      );
     } catch {
       setError("Network error while placing order.");
       setSubmitting(false);
@@ -213,9 +220,11 @@ export default function CartPage() {
           <form onSubmit={placeOrder} className="mt-6 space-y-3 border-t border-mud/10 pt-5 text-sm">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-mud-deep">Delivery details</h3>
-              {!isSignedIn && (
+              {isSignedIn ? (
+                <span className="text-xs font-medium text-leaf">Signed in</span>
+              ) : (
                 <Link href="/login?next=/cart" className="text-xs font-semibold text-mud underline">
-                  Sign in
+                  Sign in to save order
                 </Link>
               )}
             </div>
