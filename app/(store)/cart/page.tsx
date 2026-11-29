@@ -54,6 +54,8 @@ export default function CartPage() {
 
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [savedAddrs, setSavedAddrs] = useState<SavedAddr[]>([]);
+  const [selectedAddrId, setSelectedAddrId] = useState<string | null>(null);
+  const [useNewAddress, setUseNewAddress] = useState(true);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -66,6 +68,7 @@ export default function CartPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<PendingOrder | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [error, setError] = useState("");
   const turnstileRef = useRef<HTMLDivElement | null>(null);
@@ -96,7 +99,11 @@ export default function CartPage() {
       }
       const list = (addrs ?? []) as SavedAddr[];
       setSavedAddrs(list);
-      if (list[0]) applyAddress(list[0]);
+      if (list[0]) {
+        applyAddress(list[0]);
+        setUseNewAddress(false);
+        setSaveAddress(false);
+      }
     });
   }, []);
 
@@ -135,6 +142,9 @@ export default function CartPage() {
   }, [pendingOrder, lines.length]);
 
   function applyAddress(a: SavedAddr) {
+    setSelectedAddrId(a.id);
+    setUseNewAddress(false);
+    setSaveAddress(false);
     if (a.recipient_name) setName(a.recipient_name);
     if (a.phone) setPhone(a.phone);
     setLine1(a.line1);
@@ -142,6 +152,17 @@ export default function CartPage() {
     setCity(a.city);
     setState(a.state);
     setPostalCode(a.postal_code);
+  }
+
+  function startNewAddress() {
+    setSelectedAddrId(null);
+    setUseNewAddress(true);
+    setSaveAddress(true);
+    setLine1("");
+    setLine2("");
+    setCity("");
+    setState("");
+    setPostalCode("");
   }
 
   const deliveryPaise = calcDeliveryPaise(subtotalPaise);
@@ -221,10 +242,12 @@ export default function CartPage() {
         setConfirming(false);
         return;
       }
+      const confirmedNumber = data.orderNumber ?? pendingOrder.orderNumber;
+      setCompletedOrder(confirmedNumber);
       clear();
       const emailState = data.emailSent ? "sent" : "failed";
       router.push(
-        `/order-success?order=${encodeURIComponent(data.orderNumber ?? pendingOrder.orderNumber)}&email=${emailState}`
+        `/order-success?order=${encodeURIComponent(confirmedNumber)}&email=${emailState}`
       );
     } catch {
       setError("Network error while confirming order.");
@@ -234,6 +257,21 @@ export default function CartPage() {
 
   if (!ready) {
     return <div className="container-x py-20 text-center text-mud">Loading cart…</div>;
+  }
+
+  if (completedOrder) {
+    return (
+      <div className="container-x py-24 text-center">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-mustard text-4xl">
+          ✓
+        </div>
+        <h1 className="mt-6 text-3xl font-bold">Payment confirmed!</h1>
+        <p className="mt-3 text-lg font-semibold text-mud">
+          Order number: <span className="font-mono">{completedOrder}</span>
+        </p>
+        <p className="mt-2 text-sm text-mud/70">Taking you to your order details…</p>
+      </div>
+    );
   }
 
   if (lines.length === 0) {
@@ -402,90 +440,120 @@ export default function CartPage() {
               </div>
 
               {savedAddrs.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {savedAddrs.map((a) => (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    {savedAddrs.map((a) => {
+                      const active = !useNewAddress && selectedAddrId === a.id;
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => applyAddress(a)}
+                          className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                            active
+                              ? "bg-mustard text-mud-deep ring-1 ring-mud"
+                              : "bg-mustard-cream text-mud hover:bg-mustard-soft"
+                          }`}
+                        >
+                          {a.label}
+                        </button>
+                      );
+                    })}
                     <button
-                      key={a.id}
                       type="button"
-                      onClick={() => applyAddress(a)}
-                      className="rounded-full bg-mustard-cream px-3 py-1 text-xs font-semibold text-mud hover:bg-mustard-soft"
+                      onClick={() =>
+                        useNewAddress && savedAddrs[0] ? applyAddress(savedAddrs[0]) : startNewAddress()
+                      }
+                      className="rounded-full border border-mud/25 px-3 py-1 text-xs font-semibold text-mud hover:bg-mustard-cream"
                     >
-                      Use {a.label}
+                      {useNewAddress ? "Use saved address" : "+ Add new address"}
                     </button>
-                  ))}
+                  </div>
+                  {!useNewAddress && (
+                    <div className="rounded-btn bg-mustard-cream/60 p-3 text-xs text-mud">
+                      <p className="font-semibold text-mud-deep">{name} · {phone}</p>
+                      <p className="mt-0.5">
+                        {line1}{line2 ? `, ${line2}` : ""}, {city}, {state} {postalCode}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
-              <input
-                required
-                placeholder="Full name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-btn border border-mud/20 px-3 py-2"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="email"
-                  required
-                  placeholder="Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="rounded-btn border border-mud/20 px-3 py-2"
-                />
-                <input
-                  required
-                  placeholder="Phone"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="rounded-btn border border-mud/20 px-3 py-2"
-                />
-              </div>
-              <input
-                required
-                placeholder="Address line 1"
-                value={line1}
-                onChange={(e) => setLine1(e.target.value)}
-                className="w-full rounded-btn border border-mud/20 px-3 py-2"
-              />
-              <input
-                placeholder="Apartment / landmark (optional)"
-                value={line2}
-                onChange={(e) => setLine2(e.target.value)}
-                className="w-full rounded-btn border border-mud/20 px-3 py-2"
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  required
-                  placeholder="City"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="rounded-btn border border-mud/20 px-3 py-2"
-                />
-                <input
-                  required
-                  placeholder="State"
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className="rounded-btn border border-mud/20 px-3 py-2"
-                />
-                <input
-                  required
-                  placeholder="PIN code"
-                  value={postalCode}
-                  onChange={(e) => setPostalCode(e.target.value)}
-                  className="rounded-btn border border-mud/20 px-3 py-2"
-                />
-              </div>
-
-              {isSignedIn && (
-                <label className="flex items-center gap-2 text-xs text-mud">
+              {(savedAddrs.length === 0 || useNewAddress) && (
+                <>
                   <input
-                    type="checkbox"
-                    checked={saveAddress}
-                    onChange={(e) => setSaveAddress(e.target.checked)}
+                    required
+                    placeholder="Full name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full rounded-btn border border-mud/20 px-3 py-2"
                   />
-                  Save this address to my account
-                </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="email"
+                      required
+                      placeholder="Email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="rounded-btn border border-mud/20 px-3 py-2"
+                    />
+                    <input
+                      required
+                      placeholder="Phone"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="rounded-btn border border-mud/20 px-3 py-2"
+                    />
+                  </div>
+                  <input
+                    required
+                    placeholder="Address line 1"
+                    value={line1}
+                    onChange={(e) => setLine1(e.target.value)}
+                    className="w-full rounded-btn border border-mud/20 px-3 py-2"
+                  />
+                  <input
+                    placeholder="Apartment / landmark (optional)"
+                    value={line2}
+                    onChange={(e) => setLine2(e.target.value)}
+                    className="w-full rounded-btn border border-mud/20 px-3 py-2"
+                  />
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      required
+                      placeholder="City"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      className="rounded-btn border border-mud/20 px-3 py-2"
+                    />
+                    <input
+                      required
+                      placeholder="State"
+                      value={state}
+                      onChange={(e) => setState(e.target.value)}
+                      className="rounded-btn border border-mud/20 px-3 py-2"
+                    />
+                    <input
+                      required
+                      placeholder="PIN code"
+                      value={postalCode}
+                      onChange={(e) => setPostalCode(e.target.value)}
+                      className="rounded-btn border border-mud/20 px-3 py-2"
+                    />
+                  </div>
+
+                  {isSignedIn && (
+                    <label className="flex items-center gap-2 text-xs text-mud">
+                      <input
+                        type="checkbox"
+                        checked={saveAddress}
+                        onChange={(e) => setSaveAddress(e.target.checked)}
+                      />
+                      Save this address to my account
+                    </label>
+                  )}
+                </>
               )}
 
               {TURNSTILE_SITE_KEY && <div ref={turnstileRef} className="pt-1" />}

@@ -17,9 +17,12 @@ export default function OrderSuccess({
       </div>
       <h1 className="mt-6 text-4xl font-bold">Thank you!</h1>
       {orderNumber && (
-        <p className="mt-3 text-lg font-semibold text-mud">
-          Order number: {orderNumber}
-        </p>
+        <div className="mx-auto mt-5 max-w-sm rounded-2xl border border-mustard bg-mustard-cream px-6 py-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-mud/70">
+            Order number
+          </p>
+          <p className="mt-1 font-heading text-2xl font-bold text-mud-deep">{orderNumber}</p>
+        </div>
       )}
       <p className="mx-auto mt-3 max-w-md text-mud">
         {emailFailed

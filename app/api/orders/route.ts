@@ -99,17 +99,32 @@ export async function POST(request: Request) {
   };
 
   if (userId && valid.saveAddress) {
-    await admin.from("addresses").insert({
-      user_id: userId,
-      label: "Checkout",
-      recipient_name: valid.customerName,
-      phone: valid.customerPhone,
-      line1: valid.address.line1,
-      line2: valid.address.line2,
-      city: valid.address.city,
-      state: valid.address.state,
-      postal_code: valid.address.postalCode,
-    });
+    const norm = (s: string) => s.trim().toLowerCase();
+    const { data: existingAddrs } = await admin
+      .from("addresses")
+      .select("line1, line2, city, state, postal_code")
+      .eq("user_id", userId);
+    const alreadySaved = (existingAddrs ?? []).some(
+      (a) =>
+        norm(a.line1) === norm(valid.address.line1) &&
+        norm(a.line2 ?? "") === norm(valid.address.line2) &&
+        norm(a.city) === norm(valid.address.city) &&
+        norm(a.state) === norm(valid.address.state) &&
+        norm(a.postal_code) === norm(valid.address.postalCode)
+    );
+    if (!alreadySaved) {
+      await admin.from("addresses").insert({
+        user_id: userId,
+        label: existingAddrs && existingAddrs.length > 0 ? "Additional" : "Home",
+        recipient_name: valid.customerName,
+        phone: valid.customerPhone,
+        line1: valid.address.line1,
+        line2: valid.address.line2,
+        city: valid.address.city,
+        state: valid.address.state,
+        postal_code: valid.address.postalCode,
+      });
+    }
   }
 
   return NextResponse.json(

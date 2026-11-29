@@ -55,6 +55,7 @@ export default function AccountClient({
   const [phone, setPhone] = useState(initialProfile.phone);
   const [profileMsg, setProfileMsg] = useState("");
   const [addresses, setAddresses] = useState(initialAddresses);
+  const [showAddAddress, setShowAddAddress] = useState(initialAddresses.length === 0);
   const [addrForm, setAddrForm] = useState({
     label: "Home",
     recipient_name: initialProfile.full_name,
@@ -104,6 +105,7 @@ export default function AccountClient({
     }
     if (data) {
       setAddresses((prev) => [data as AccountAddress, ...prev]);
+      setShowAddAddress(false);
       setAddrForm({
         label: "Home",
         recipient_name: fullName,
@@ -121,7 +123,13 @@ export default function AccountClient({
     const supabase = createClient();
     if (!supabase) return;
     const { error } = await supabase.from("addresses").delete().eq("id", id);
-    if (!error) setAddresses((prev) => prev.filter((a) => a.id !== id));
+    if (!error) {
+      setAddresses((prev) => {
+        const next = prev.filter((a) => a.id !== id);
+        if (next.length === 0) setShowAddAddress(true);
+        return next;
+      });
+    }
   }
 
   async function signOut() {
@@ -167,86 +175,103 @@ export default function AccountClient({
             {profileMsg && <p className="text-xs text-mud">{profileMsg}</p>}
           </form>
 
-          <h2 className="mt-8 text-xl font-bold">Saved addresses</h2>
-          <ul className="mt-3 space-y-3 text-sm">
-            {addresses.map((a) => (
-              <li key={a.id} className="rounded-btn bg-mustard-cream/60 p-3">
-                <div className="flex justify-between font-semibold">
-                  <span>{a.label} · {a.recipient_name}</span>
-                  <button
-                    onClick={() => deleteAddress(a.id)}
-                    className="text-xs text-clay underline"
-                  >
-                    Remove
-                  </button>
-                </div>
-                <p className="text-mud">
-                  {a.line1}{a.line2 ? `, ${a.line2}` : ""}, {a.city}, {a.state} {a.postal_code}
-                </p>
-                <p className="text-xs text-mud/70">{a.phone}</p>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-8 flex items-center justify-between gap-2">
+            <h2 className="text-xl font-bold">Saved addresses</h2>
+            {addresses.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAddAddress((v) => !v)}
+                className="text-xs font-semibold text-mud underline"
+              >
+                {showAddAddress ? "Cancel" : "+ Add new address"}
+              </button>
+            )}
+          </div>
+          {addresses.length === 0 ? (
+            <p className="mt-2 text-xs text-mud/70">Save your delivery address once for faster checkout.</p>
+          ) : (
+            <ul className="mt-3 space-y-3 text-sm">
+              {addresses.map((a) => (
+                <li key={a.id} className="rounded-btn bg-mustard-cream/60 p-3">
+                  <div className="flex justify-between font-semibold">
+                    <span>{a.label} · {a.recipient_name}</span>
+                    <button
+                      onClick={() => deleteAddress(a.id)}
+                      className="text-xs text-clay underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <p className="text-mud">
+                    {a.line1}{a.line2 ? `, ${a.line2}` : ""}, {a.city}, {a.state} {a.postal_code}
+                  </p>
+                  <p className="text-xs text-mud/70">{a.phone}</p>
+                </li>
+              ))}
+            </ul>
+          )}
 
-          <form onSubmit={addAddress} className="mt-4 space-y-2 text-sm">
-            <p className="font-semibold text-mud">Add address</p>
-            <div className="grid grid-cols-2 gap-2">
+          {showAddAddress && (
+            <form onSubmit={addAddress} className="mt-4 space-y-2 text-sm">
+              <p className="font-semibold text-mud">Add new address</p>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  required
+                  placeholder="Label (Home)"
+                  value={addrForm.label}
+                  onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })}
+                  className="rounded-btn border border-mud/20 px-3 py-2"
+                />
+                <input
+                  required
+                  placeholder="Recipient"
+                  value={addrForm.recipient_name}
+                  onChange={(e) => setAddrForm({ ...addrForm, recipient_name: e.target.value })}
+                  className="rounded-btn border border-mud/20 px-3 py-2"
+                />
+              </div>
               <input
                 required
-                placeholder="Label (Home)"
-                value={addrForm.label}
-                onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })}
-                className="rounded-btn border border-mud/20 px-3 py-2"
+                placeholder="Phone"
+                value={addrForm.phone}
+                onChange={(e) => setAddrForm({ ...addrForm, phone: e.target.value })}
+                className="w-full rounded-btn border border-mud/20 px-3 py-2"
               />
               <input
                 required
-                placeholder="Recipient"
-                value={addrForm.recipient_name}
-                onChange={(e) => setAddrForm({ ...addrForm, recipient_name: e.target.value })}
-                className="rounded-btn border border-mud/20 px-3 py-2"
+                placeholder="Address line 1"
+                value={addrForm.line1}
+                onChange={(e) => setAddrForm({ ...addrForm, line1: e.target.value })}
+                className="w-full rounded-btn border border-mud/20 px-3 py-2"
               />
-            </div>
-            <input
-              required
-              placeholder="Phone"
-              value={addrForm.phone}
-              onChange={(e) => setAddrForm({ ...addrForm, phone: e.target.value })}
-              className="w-full rounded-btn border border-mud/20 px-3 py-2"
-            />
-            <input
-              required
-              placeholder="Address line 1"
-              value={addrForm.line1}
-              onChange={(e) => setAddrForm({ ...addrForm, line1: e.target.value })}
-              className="w-full rounded-btn border border-mud/20 px-3 py-2"
-            />
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                required
-                placeholder="City"
-                value={addrForm.city}
-                onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })}
-                className="rounded-btn border border-mud/20 px-3 py-2"
-              />
-              <input
-                required
-                placeholder="State"
-                value={addrForm.state}
-                onChange={(e) => setAddrForm({ ...addrForm, state: e.target.value })}
-                className="rounded-btn border border-mud/20 px-3 py-2"
-              />
-              <input
-                required
-                placeholder="PIN"
-                value={addrForm.postal_code}
-                onChange={(e) => setAddrForm({ ...addrForm, postal_code: e.target.value })}
-                className="rounded-btn border border-mud/20 px-3 py-2"
-              />
-            </div>
-            <button type="submit" className="btn-secondary w-full">
-              Add address
-            </button>
-          </form>
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  required
+                  placeholder="City"
+                  value={addrForm.city}
+                  onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })}
+                  className="rounded-btn border border-mud/20 px-3 py-2"
+                />
+                <input
+                  required
+                  placeholder="State"
+                  value={addrForm.state}
+                  onChange={(e) => setAddrForm({ ...addrForm, state: e.target.value })}
+                  className="rounded-btn border border-mud/20 px-3 py-2"
+                />
+                <input
+                  required
+                  placeholder="PIN"
+                  value={addrForm.postal_code}
+                  onChange={(e) => setAddrForm({ ...addrForm, postal_code: e.target.value })}
+                  className="rounded-btn border border-mud/20 px-3 py-2"
+                />
+              </div>
+              <button type="submit" className="btn-secondary w-full">
+                Save address
+              </button>
+            </form>
+          )}
         </section>
 
         <section className="lg:col-span-2">
