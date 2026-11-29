@@ -16,7 +16,6 @@ export default function Footer() {
           <ul className="space-y-2 text-mustard-cream/80">
             <li><Link href="/shop">All products</Link></li>
             <li><Link href="/shop?cat=Honey%20%26%20Sweeteners">Honey &amp; sweeteners</Link></li>
-            <li><Link href="/shop?cat=Gift%20Hampers">Gift hampers</Link></li>
           </ul>
         </div>
         <div className="text-sm">

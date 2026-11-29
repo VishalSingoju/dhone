@@ -52,14 +52,6 @@ export const content = {
     { name: "Meera K.", text: "Gifted the welcome hamper to my mother. She loved it, and so did I." },
   ],
 
-  // ---------- Home page: email sign-up box ----------
-  newsletter: {
-    title: "Get 10% off your first basket",
-    text: "Join the Dhone list for seasonal picks and farm stories.",
-    placeholder: "you@example.com",
-    button: "Join",
-  },
-
   // ---------- Footer ----------
   footer: {
     tagline: "Pure, certified-organic food from farms we know, delivered with care.",

@@ -24,7 +24,6 @@ export const images = {
     "Fruits & Vegetables": "",
     "Tea & Coffee": "",
     "Snacks & Dry Fruits": "",
-    "Gift Hampers": "",
   } as Record<string, string>,
 
   // ---------- Product photos (name = product slug) ----------
@@ -40,7 +39,6 @@ export const images = {
     "organic-jaggery": "",
     "baby-spinach": "",
     "black-pepper-whole": "",
-    "dhone-welcome-hamper": "",
   } as Record<string, string>,
 };
 

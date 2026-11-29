@@ -8,8 +8,7 @@ insert into public.categories (name, slug, emoji, sort_order) values
   ('Oils & Ghee', 'oils-and-ghee', '🫒', 4),
   ('Fruits & Vegetables', 'fruits-and-vegetables', '🥕', 5),
   ('Tea & Coffee', 'tea-and-coffee', '🍵', 6),
-  ('Snacks & Dry Fruits', 'snacks-and-dry-fruits', '🥜', 7),
-  ('Gift Hampers', 'gift-hampers', '🎁', 8)
+  ('Snacks & Dry Fruits', 'snacks-and-dry-fruits', '🥜', 7)
 on conflict (slug) do update
   set name = excluded.name, emoji = excluded.emoji, sort_order = excluded.sort_order;
 
@@ -27,8 +26,7 @@ from (values
   ('raw-almonds', 'Raw California Almonds', 'Crunchy, unroasted almonds. A clean snack for mornings, baking or overnight soaking.', 'Snacks & Dry Fruits', 'California', 'USDA Organic', array['vegan','gluten-free'], '🥜', false),
   ('organic-jaggery', 'Organic Jaggery Blocks', 'Unrefined cane jaggery with a deep caramel taste. A mineral-rich alternative to white sugar.', 'Honey & Sweeteners', 'Kolhapur', 'India Organic', array['vegan','unrefined'], '🟤', false),
   ('baby-spinach', 'Baby Spinach Bunch', 'Tender leaves harvested the morning of dispatch. Perfect for salads, smoothies and sautés.', 'Fruits & Vegetables', 'Local farm, 40 km away', 'India Organic', array['vegan','fresh'], '🥬', false),
-  ('black-pepper-whole', 'Whole Black Pepper', 'Plump, pungent peppercorns from shade-grown vines. Grind fresh for the best aroma.', 'Spices & Herbs', 'Wayanad, Kerala', 'India Organic', array['vegan','gluten-free'], '⚫', false),
-  ('dhone-welcome-hamper', 'Dhone Welcome Hamper', 'A hand-packed box with honey, tea, almonds, jaggery, turmeric and rice. A thoughtful gift in eco packaging.', 'Gift Hampers', 'Curated by Dhone', 'Mixed organic', array['gift','eco-packaging'], '🎁', true)
+  ('black-pepper-whole', 'Whole Black Pepper', 'Plump, pungent peppercorns from shade-grown vines. Grind fresh for the best aroma.', 'Spices & Herbs', 'Wayanad, Kerala', 'India Organic', array['vegan','gluten-free'], '⚫', false)
 ) as p(slug, name, description, cat_name, origin, certification, tags, emoji, bestseller)
 join cat on cat.name = p.cat_name
 on conflict (slug) do update
@@ -67,9 +65,7 @@ from (values
   ('baby-spinach', 'DH-SPIN-250G', '250 g', 250, 4, 5, 1),
   ('baby-spinach', 'DH-SPIN-500G', '500 g', 480, 8, 5, 2),
   ('black-pepper-whole', 'DH-PEP-100G', '100 g', 550, 28, 5, 1),
-  ('black-pepper-whole', 'DH-PEP-250G', '250 g', 1280, 12, 4, 2),
-  ('dhone-welcome-hamper', 'DH-HAMP-6', '6 items', 2900, 10, 3, 1),
-  ('dhone-welcome-hamper', 'DH-HAMP-10', '10 items', 4500, 6, 2, 2)
+  ('black-pepper-whole', 'DH-PEP-250G', '250 g', 1280, 12, 4, 2)
 ) as v(slug, sku, unit, price_paise, stock_qty, low_stock_at, sort_order)
 join prod on prod.slug = v.slug
 on conflict (sku) do nothing;

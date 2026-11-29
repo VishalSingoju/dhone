@@ -22,7 +22,6 @@ export const categories = [
   { name: "Fruits & Vegetables", emoji: "🥕" },
   { name: "Tea & Coffee", emoji: "🍵" },
   { name: "Snacks & Dry Fruits", emoji: "🥜" },
-  { name: "Gift Hampers", emoji: "🎁" },
 ];
 
 export const products: Product[] = [
@@ -173,20 +172,6 @@ export const products: Product[] = [
     description:
       "Plump, pungent peppercorns from shade-grown vines. Grind fresh for the best aroma.",
     tags: ["vegan", "gluten-free"],
-  },
-  {
-    slug: "dhone-welcome-hamper",
-    name: "Dhone Welcome Hamper",
-    category: "Gift Hampers",
-    price: 29.0,
-    unit: "6 items",
-    emoji: "🎁",
-    origin: "Curated by Dhone",
-    certification: "Mixed organic",
-    description:
-      "A hand-packed box with honey, tea, almonds, jaggery, turmeric and rice. A thoughtful gift in eco packaging.",
-    tags: ["gift", "eco-packaging"],
-    bestseller: true,
   },
 ];
 

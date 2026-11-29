@@ -1,6 +1,5 @@
 import HeroImage from "@/components/HeroImage";
 import MediaThumb from "@/components/MediaThumb";
-import NewsletterForm from "@/components/NewsletterForm";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import { getCategories, getProducts } from "@/lib/catalog";
@@ -107,20 +106,6 @@ export default async function Home() {
               </figcaption>
             </figure>
           ))}
-        </div>
-      </section>
-
-      {/* Newsletter */}
-      <section className="container-x pt-20">
-        <div className="rounded-card bg-mustard px-6 py-12 text-center">
-          <h2 className="text-3xl font-bold">{content.newsletter.title}</h2>
-          <p className="mt-2 text-mud-deep">
-            {content.newsletter.text}
-          </p>
-          <NewsletterForm
-            placeholder={content.newsletter.placeholder}
-            button={content.newsletter.button}
-          />
         </div>
       </section>
     </>
