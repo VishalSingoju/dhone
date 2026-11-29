@@ -1,5 +1,5 @@
-export const FREE_DELIVERY_PAISE = 3000;
-export const DELIVERY_FEE_PAISE = 350;
+export const FREE_DELIVERY_PAISE = 49900;
+export const DELIVERY_FEE_PAISE = 4900;
 
 export type CartLine = { variantId: string; qty: number };
 

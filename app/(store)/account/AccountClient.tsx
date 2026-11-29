@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatPaise } from "@/lib/cart";
+import { validatePhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/client";
 import type { UserProfile } from "@/lib/supabase/server";
 
@@ -68,25 +69,40 @@ export default function AccountClient({
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     setProfileMsg("");
+    const phoneCheck = validatePhone(phone);
+    if (!phoneCheck.ok) {
+      setProfileMsg(phoneCheck.error);
+      return;
+    }
     const supabase = createClient();
     if (!supabase) return;
     const { error } = await supabase
       .from("profiles")
-      .update({ full_name: fullName.trim(), phone: phone.trim() })
+      .update({ full_name: fullName.trim(), phone: phoneCheck.value })
       .eq("id", userId);
+    if (!error) setPhone(phoneCheck.value);
     setProfileMsg(error ? error.message : "Saved.");
   }
 
   async function addAddress(e: React.FormEvent) {
     e.preventDefault();
+    const phoneCheck = validatePhone(addrForm.phone);
+    if (!phoneCheck.ok) {
+      setProfileMsg(phoneCheck.error);
+      return;
+    }
     const supabase = createClient();
     if (!supabase) return;
     const { data, error } = await supabase
       .from("addresses")
-      .insert({ ...addrForm, user_id: userId })
+      .insert({ ...addrForm, phone: phoneCheck.value, user_id: userId })
       .select("id, label, recipient_name, phone, line1, line2, city, state, postal_code")
       .single();
-    if (!error && data) {
+    if (error) {
+      setProfileMsg(error.message);
+      return;
+    }
+    if (data) {
       setAddresses((prev) => [data as AccountAddress, ...prev]);
       setAddrForm({
         label: "Home",
@@ -123,11 +139,6 @@ export default function AccountClient({
           <p className="mt-1 text-sm text-mud">{initialProfile.email}</p>
         </div>
         <div className="flex items-center gap-3">
-          {initialProfile.role === "admin" && (
-            <Link href="/admin" className="btn-primary">
-              Admin panel
-            </Link>
-          )}
           <button onClick={signOut} className="btn-secondary">
             Sign out
           </button>

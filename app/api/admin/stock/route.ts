@@ -9,14 +9,19 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!hasAdminConfig()) return NextResponse.json({ error: "Missing service key" }, { status: 503 });
 
-  const body = (await request.json()) as {
+  let body: {
     variantId?: string;
     delta?: number;
     reason?: "restock" | "adjustment";
     note?: string;
   };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
 
-  if (!body.variantId || typeof body.delta !== "number" || !Number.isFinite(body.delta) || Math.trunc(body.delta) === 0) {
+  if (!body || !body.variantId || typeof body.delta !== "number" || !Number.isFinite(body.delta) || Math.trunc(body.delta) === 0) {
     return NextResponse.json({ error: "Valid variantId and non-zero delta required." }, { status: 400 });
   }
 

@@ -12,8 +12,13 @@ export async function PATCH(request: Request) {
   if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!hasAdminConfig()) return NextResponse.json({ error: "Missing service key" }, { status: 503 });
 
-  const body = (await request.json()) as { orderId?: string; status?: string };
-  if (!body.orderId || !body.status || !VALID_STATUSES.has(body.status)) {
+  let body: { orderId?: string; status?: string };
+  try {
+    body = (await request.json()) as { orderId?: string; status?: string };
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  if (!body || !body.orderId || !body.status || !VALID_STATUSES.has(body.status)) {
     return NextResponse.json({ error: "Invalid orderId or status" }, { status: 400 });
   }
 
@@ -42,8 +47,13 @@ export async function POST(request: Request) {
   const session = await requireAdminSession();
   if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const body = (await request.json()) as { orderId?: string };
-  if (!body.orderId) {
+  let body: { orderId?: string };
+  try {
+    body = (await request.json()) as { orderId?: string };
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  if (!body || !body.orderId) {
     return NextResponse.json({ error: "orderId required" }, { status: 400 });
   }
 

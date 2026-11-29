@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { content } from "@/lib/content";
 import { createClient } from "@/lib/supabase/client";
 
 export default function AdminLoginPage() {
@@ -17,7 +17,7 @@ export default function AdminLoginPage() {
     setError("");
     const supabase = createClient();
     if (!supabase) {
-      setError("Supabase is not configured yet.");
+      setError("Authentication service is unavailable.");
       return;
     }
 
@@ -29,7 +29,7 @@ export default function AdminLoginPage() {
 
     if (signInErr || !data.user) {
       setLoading(false);
-      setError(signInErr?.message ?? "Sign in failed.");
+      setError(signInErr?.message ?? "Invalid email or password.");
       return;
     }
 
@@ -39,65 +39,69 @@ export default function AdminLoginPage() {
       .eq("id", data.user.id)
       .single();
 
-    setLoading(false);
-
-    if (profErr) {
-      setError(profErr.message);
-      return;
-    }
-
-    if (profile?.role !== "admin") {
+    if (profErr || profile?.role !== "admin") {
       await supabase.auth.signOut();
-      setError("This account does not have admin access.");
+      setLoading(false);
+      setError("Access denied. This account does not have admin privileges.");
       return;
     }
 
+    setLoading(false);
     router.push("/admin");
     router.refresh();
   }
 
   return (
-    <div className="container-x py-16">
-      <div className="card mx-auto max-w-md p-8">
-        <span className="badge">Admin</span>
-        <h1 className="mt-3 text-3xl font-bold">Admin sign in</h1>
-        <p className="mt-2 text-sm text-mud">
-          Manage products, stock levels, and customer orders.
-        </p>
+    <main className="flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="card w-full max-w-md p-8">
+        <div className="flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-mustard text-lg">
+            🌾
+          </span>
+          <span className="font-heading text-2xl font-bold text-mud">{content.brandName}</span>
+        </div>
+
+        <h1 className="mt-6 text-3xl font-bold text-mud-deep">Admin login</h1>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-mud">Admin email</label>
+            <label htmlFor="admin-email" className="block text-sm font-medium text-mud">
+              Email
+            </label>
             <input
+              id="admin-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full rounded-btn border border-mud/20 px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-mustard"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-mud">Password</label>
+            <label htmlFor="admin-password" className="block text-sm font-medium text-mud">
+              Password
+            </label>
             <input
+              id="admin-password"
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-1 w-full rounded-btn border border-mud/20 px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-mustard"
             />
           </div>
-          {error && <p className="text-sm text-clay">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-clay">
+              {error}
+            </p>
+          )}
           <button type="submit" disabled={loading} className="btn-primary w-full disabled:opacity-60">
-            {loading ? "Signing in…" : "Sign in to Admin"}
+            {loading ? "Logging in…" : "Log in"}
           </button>
         </form>
-
-        <p className="mt-6 text-center text-xs text-mud/70">
-          <Link href="/" className="underline">
-            Back to storefront
-          </Link>
-        </p>
       </div>
-    </div>
+    </main>
   );
 }

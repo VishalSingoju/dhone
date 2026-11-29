@@ -37,7 +37,7 @@ export type AdminOrderRow = {
   }[];
 };
 
-const STATUSES = ["all", "placed", "packed", "shipped", "delivered", "cancelled"];
+const STATUSES = ["all", "pending_payment", "placed", "packed", "shipped", "delivered", "cancelled"];
 
 export default function AdminOrdersClient({
   initialOrders,
@@ -52,30 +52,40 @@ export default function AdminOrdersClient({
 
   async function updateStatus(orderId: string, status: string) {
     setMsg("");
-    const res = await fetch("/api/admin/orders", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, status }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setMsg(data.error ?? "Status update failed");
-      return;
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, status }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setMsg(data.error ?? "Status update failed");
+        router.refresh();
+        return;
+      }
+      setMsg(`Updated order status to ${status}.`);
+      router.refresh();
+    } catch {
+      setMsg("Network error while updating order status.");
+      router.refresh();
     }
-    setMsg(`Updated order status to ${status}.`);
-    router.refresh();
   }
 
   async function resendEmail(orderId: string) {
     setMsg("");
-    const res = await fetch("/api/admin/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId }),
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string };
-    setMsg(data.ok ? "Confirmation email resent." : `Email failed: ${data.error ?? "unknown"}`);
-    router.refresh();
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      setMsg(data.ok ? "Confirmation email resent." : `Email failed: ${data.error ?? "unknown"}`);
+      router.refresh();
+    } catch {
+      setMsg("Network error while resending email.");
+    }
   }
 
   return (
@@ -119,7 +129,9 @@ export default function AdminOrdersClient({
                       className="rounded-btn border border-mud/20 bg-white px-3 py-1.5 text-xs font-semibold uppercase"
                     >
                       {STATUSES.filter((s) => s !== "all").map((s) => (
-                        <option key={s} value={s}>{s}</option>
+                        <option key={s} value={s} disabled={s === "pending_payment"}>
+                          {s}
+                        </option>
                       ))}
                     </select>
                     <button

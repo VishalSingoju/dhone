@@ -19,24 +19,12 @@ export default async function AdminLayout({
 
   if (profile?.role !== "admin") {
     return (
-      <div className="container-x py-20 text-center">
-        <h1 className="text-3xl font-bold">Admin access required</h1>
-        <p className="mx-auto mt-3 max-w-lg text-sm text-mud">
-          Signed in as <strong>{user.email}</strong> (role: {profile?.role ?? "customer"}).
-          Run this in Supabase SQL Editor to promote this user:
+      <main className="container-x py-20 text-center">
+        <h1 className="text-3xl font-bold text-mud-deep">Access denied</h1>
+        <p className="mx-auto mt-3 max-w-md text-sm text-mud">
+          Your account does not have permission to access this area.
         </p>
-        <pre className="mx-auto mt-4 max-w-lg overflow-x-auto rounded-btn bg-mustard-cream p-3 text-left text-xs text-mud-deep">
-          {`update public.profiles set role = 'admin' where email = '${user.email ?? ""}';`}
-        </pre>
-        <div className="mt-6 flex justify-center gap-3">
-          <Link href="/admin/login" className="btn-primary">
-            Switch account
-          </Link>
-          <Link href="/" className="btn-secondary">
-            Back to storefront
-          </Link>
-        </div>
-      </div>
+      </main>
     );
   }
 
@@ -56,6 +44,9 @@ export default async function AdminLayout({
           </Link>
           <Link href="/admin/orders" className="rounded-btn bg-mustard-cream px-4 py-2 text-mud hover:bg-mustard">
             Orders
+          </Link>
+          <Link href="/admin/admins" className="rounded-btn bg-mustard-cream px-4 py-2 text-mud hover:bg-mustard">
+            Admins
           </Link>
         </nav>
       </div>

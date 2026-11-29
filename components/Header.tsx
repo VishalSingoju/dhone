@@ -6,10 +6,8 @@ import { useCart } from "./CartProvider";
 
 export default function Header({
   isSignedIn = false,
-  isAdmin = false,
 }: {
   isSignedIn?: boolean;
-  isAdmin?: boolean;
 }) {
   const { count } = useCart();
   return (
@@ -31,11 +29,6 @@ export default function Header({
           <Link href="/#stories" className="hidden hover:text-mustard-dark sm:inline">
             {content.nav.stories}
           </Link>
-          {isAdmin && (
-            <Link href="/admin" className="rounded-btn border border-mud/30 px-3 py-1.5 text-xs font-semibold hover:bg-mustard-cream">
-              Admin
-            </Link>
-          )}
           <Link href={isSignedIn ? "/account" : "/login"} className="hover:text-mustard-dark">
             {isSignedIn ? "Account" : "Sign in"}
           </Link>

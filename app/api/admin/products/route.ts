@@ -1,8 +1,19 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin-auth";
+import { isValidNonNegInt, isValidPricePaise } from "@/lib/admin-products";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasAdminConfig } from "@/lib/supabase/config";
+
+const ALLOWED_PRODUCT_STATUSES = new Set(["active", "draft", "archived"]);
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function nonEmptyString(v: unknown): v is string {
+  return typeof v === "string" && v.trim().length > 0;
+}
 
 function revalidateStorefront(slug?: string) {
   revalidatePath("/");
@@ -15,44 +26,56 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!hasAdminConfig()) return NextResponse.json({ error: "Missing service key" }, { status: 503 });
 
-  const body = (await request.json()) as {
-    name?: string;
-    slug?: string;
-    description?: string;
-    category_id?: string;
-    origin?: string;
-    certification?: string;
-    tags?: string[];
-    emoji?: string;
-    image_url?: string;
-    bestseller?: boolean;
-    variant?: {
-      sku?: string;
-      unit?: string;
-      price_paise?: number;
-      stock_qty?: number;
-      low_stock_at?: number;
-    };
-  };
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  if (!isPlainObject(rawBody)) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
 
-  if (!body.name?.trim() || !body.slug?.trim() || !body.category_id || !body.variant?.sku?.trim() || !body.variant?.unit?.trim()) {
+  const { name, slug, category_id, variant } = rawBody;
+  if (
+    !nonEmptyString(name) ||
+    !nonEmptyString(slug) ||
+    !nonEmptyString(category_id) ||
+    !isPlainObject(variant) ||
+    !nonEmptyString(variant.sku) ||
+    !nonEmptyString(variant.unit)
+  ) {
     return NextResponse.json({ error: "Name, slug, category, SKU, and unit are required." }, { status: 400 });
+  }
+
+  if (!isValidPricePaise(variant.price_paise)) {
+    return NextResponse.json({ error: "Price must be a positive integer in paise." }, { status: 400 });
+  }
+
+  const initialStock = variant.stock_qty === undefined ? 0 : variant.stock_qty;
+  if (!isValidNonNegInt(initialStock)) {
+    return NextResponse.json({ error: "Stock quantity must be a non-negative integer." }, { status: 400 });
+  }
+
+  const lowStockAt = variant.low_stock_at === undefined ? 5 : variant.low_stock_at;
+  if (!isValidNonNegInt(lowStockAt)) {
+    return NextResponse.json({ error: "Low stock threshold must be a non-negative integer." }, { status: 400 });
   }
 
   const admin = createAdminClient();
   const { data: product, error: prodErr } = await admin
     .from("products")
     .insert({
-      name: body.name.trim(),
-      slug: body.slug.trim().toLowerCase(),
-      description: body.description?.trim() ?? "",
-      category_id: body.category_id,
-      origin: body.origin?.trim() ?? "",
-      certification: body.certification?.trim() ?? "",
-      tags: Array.isArray(body.tags) ? body.tags : [],
-      emoji: body.emoji?.trim() || "🌿",
-      image_url: body.image_url?.trim() ?? "",
-      bestseller: Boolean(body.bestseller),
+      name: name.trim(),
+      slug: slug.trim().toLowerCase(),
+      description: typeof rawBody.description === "string" ? rawBody.description.trim() : "",
+      category_id: category_id.trim(),
+      origin: typeof rawBody.origin === "string" ? rawBody.origin.trim() : "",
+      certification: typeof rawBody.certification === "string" ? rawBody.certification.trim() : "",
+      tags: Array.isArray(rawBody.tags) ? rawBody.tags : [],
+      emoji: nonEmptyString(rawBody.emoji) ? rawBody.emoji.trim() : "🌿",
+      image_url: typeof rawBody.image_url === "string" ? rawBody.image_url.trim() : "",
+      bestseller: Boolean(rawBody.bestseller),
       status: "active",
     })
     .select("id, slug")
@@ -62,29 +85,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: prodErr?.message ?? "Failed to create product" }, { status: 400 });
   }
 
-  const initialStock = Math.max(0, Math.floor(body.variant.stock_qty ?? 0));
-  const { data: variant, error: varErr } = await admin
+  const { data: createdVariant, error: varErr } = await admin
     .from("product_variants")
     .insert({
       product_id: product.id,
-      sku: body.variant.sku.trim().toUpperCase(),
-      unit: body.variant.unit.trim(),
-      price_paise: Math.max(0, Math.floor(body.variant.price_paise ?? 0)),
+      sku: variant.sku.trim().toUpperCase(),
+      unit: variant.unit.trim(),
+      price_paise: variant.price_paise,
       stock_qty: initialStock,
-      low_stock_at: Math.max(0, Math.floor(body.variant.low_stock_at ?? 5)),
+      low_stock_at: lowStockAt,
       sort_order: 1,
     })
     .select("id")
     .single();
 
-  if (varErr || !variant) {
+  if (varErr || !createdVariant) {
     await admin.from("products").delete().eq("id", product.id);
     return NextResponse.json({ error: varErr?.message ?? "Failed to create variant" }, { status: 400 });
   }
 
   if (initialStock > 0) {
     await admin.from("stock_movements").insert({
-      variant_id: variant.id,
+      variant_id: createdVariant.id,
       delta: initialStock,
       reason: "restock",
       note: "Initial stock",
@@ -101,47 +123,74 @@ export async function PATCH(request: Request) {
   if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!hasAdminConfig()) return NextResponse.json({ error: "Missing service key" }, { status: 503 });
 
-  const body = (await request.json()) as {
-    action?: "update_product" | "add_variant" | "update_variant" | "remove_product";
-    productId?: string;
-    slug?: string;
-    fields?: Record<string, unknown>;
-    variantId?: string;
-    variant?: {
-      sku?: string;
-      unit?: string;
-      price_paise?: number;
-      stock_qty?: number;
-      low_stock_at?: number;
-      is_active?: boolean;
-    };
-  };
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  if (!isPlainObject(rawBody) || !nonEmptyString(rawBody.action)) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
 
+  const action = rawBody.action;
+  const slug = nonEmptyString(rawBody.slug) ? rawBody.slug.trim() : undefined;
   const admin = createAdminClient();
 
-  if (body.action === "update_product" && body.productId && body.fields) {
+  if (action === "update_product") {
+    if (!nonEmptyString(rawBody.productId) || !isPlainObject(rawBody.fields)) {
+      return NextResponse.json({ error: "Invalid product update payload." }, { status: 400 });
+    }
+    const fields = rawBody.fields;
+    if ("status" in fields && (!nonEmptyString(fields.status) || !ALLOWED_PRODUCT_STATUSES.has(fields.status.trim()))) {
+      return NextResponse.json({ error: "Invalid product status." }, { status: 400 });
+    }
+    if ("name" in fields && !nonEmptyString(fields.name)) {
+      return NextResponse.json({ error: "Product name cannot be empty." }, { status: 400 });
+    }
+
     const allowed = ["name", "description", "origin", "certification", "bestseller", "status", "image_url", "emoji"];
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
     for (const k of allowed) {
-      if (k in body.fields) update[k] = body.fields[k];
+      if (k in fields) update[k] = fields[k];
     }
-    const { error } = await admin.from("products").update(update).eq("id", body.productId);
+    const { error } = await admin.from("products").update(update).eq("id", rawBody.productId.trim());
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    revalidateStorefront(body.slug);
+    revalidateStorefront(slug);
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "add_variant" && body.productId && body.variant?.sku && body.variant?.unit) {
-    const stock = Math.max(0, Math.floor(body.variant.stock_qty ?? 0));
+  if (action === "add_variant") {
+    const variant = rawBody.variant;
+    if (
+      !nonEmptyString(rawBody.productId) ||
+      !isPlainObject(variant) ||
+      !nonEmptyString(variant.sku) ||
+      !nonEmptyString(variant.unit)
+    ) {
+      return NextResponse.json({ error: "Product, SKU, and unit are required." }, { status: 400 });
+    }
+    if (!isValidPricePaise(variant.price_paise)) {
+      return NextResponse.json({ error: "Price must be a positive integer in paise." }, { status: 400 });
+    }
+    const stock = variant.stock_qty === undefined ? 0 : variant.stock_qty;
+    if (!isValidNonNegInt(stock)) {
+      return NextResponse.json({ error: "Stock quantity must be a non-negative integer." }, { status: 400 });
+    }
+    const lowStockAt = variant.low_stock_at === undefined ? 5 : variant.low_stock_at;
+    if (!isValidNonNegInt(lowStockAt)) {
+      return NextResponse.json({ error: "Low stock threshold must be a non-negative integer." }, { status: 400 });
+    }
+
     const { data: v, error } = await admin
       .from("product_variants")
       .insert({
-        product_id: body.productId,
-        sku: body.variant.sku.trim().toUpperCase(),
-        unit: body.variant.unit.trim(),
-        price_paise: Math.max(0, Math.floor(body.variant.price_paise ?? 0)),
+        product_id: rawBody.productId.trim(),
+        sku: variant.sku.trim().toUpperCase(),
+        unit: variant.unit.trim(),
+        price_paise: variant.price_paise,
         stock_qty: stock,
-        low_stock_at: Math.max(0, Math.floor(body.variant.low_stock_at ?? 5)),
+        low_stock_at: lowStockAt,
         sort_order: 10,
       })
       .select("id")
@@ -156,34 +205,62 @@ export async function PATCH(request: Request) {
         actor_id: session.userId,
       });
     }
-    revalidateStorefront(body.slug);
+    revalidateStorefront(slug);
     return NextResponse.json({ ok: true, id: v.id });
   }
 
-  if (body.action === "update_variant" && body.variantId && body.variant) {
+  if (action === "update_variant") {
+    const variant = rawBody.variant;
+    if (!nonEmptyString(rawBody.variantId) || !isPlainObject(variant)) {
+      return NextResponse.json({ error: "Invalid variant update payload." }, { status: 400 });
+    }
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (body.variant.unit !== undefined) update.unit = body.variant.unit.trim();
-    if (body.variant.price_paise !== undefined) update.price_paise = Math.max(0, Math.floor(body.variant.price_paise));
-    if (body.variant.low_stock_at !== undefined) update.low_stock_at = Math.max(0, Math.floor(body.variant.low_stock_at));
-    if (body.variant.is_active !== undefined) update.is_active = body.variant.is_active;
-    const { error } = await admin.from("product_variants").update(update).eq("id", body.variantId);
+    if (variant.unit !== undefined) {
+      if (!nonEmptyString(variant.unit)) {
+        return NextResponse.json({ error: "Unit cannot be empty." }, { status: 400 });
+      }
+      update.unit = variant.unit.trim();
+    }
+    if (variant.price_paise !== undefined) {
+      if (!isValidPricePaise(variant.price_paise)) {
+        return NextResponse.json({ error: "Price must be a positive integer in paise." }, { status: 400 });
+      }
+      update.price_paise = variant.price_paise;
+    }
+    if (variant.low_stock_at !== undefined) {
+      if (!isValidNonNegInt(variant.low_stock_at)) {
+        return NextResponse.json({ error: "Low stock threshold must be a non-negative integer." }, { status: 400 });
+      }
+      update.low_stock_at = variant.low_stock_at;
+    }
+    if (variant.is_active !== undefined) {
+      if (typeof variant.is_active !== "boolean") {
+        return NextResponse.json({ error: "Invalid active flag." }, { status: 400 });
+      }
+      update.is_active = variant.is_active;
+    }
+    const { error } = await admin.from("product_variants").update(update).eq("id", rawBody.variantId.trim());
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    revalidateStorefront(body.slug);
+    revalidateStorefront(slug);
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "remove_product" && body.productId) {
+  if (action === "remove_product") {
+    if (!nonEmptyString(rawBody.productId)) {
+      return NextResponse.json({ error: "Product ID is required." }, { status: 400 });
+    }
+    const productId = rawBody.productId.trim();
     const { count } = await admin
       .from("order_items")
       .select("id", { count: "exact", head: true })
-      .eq("product_id", body.productId);
+      .eq("product_id", productId);
 
     if ((count ?? 0) > 0) {
-      await admin.from("products").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", body.productId);
+      await admin.from("products").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", productId);
     } else {
-      await admin.from("products").delete().eq("id", body.productId);
+      await admin.from("products").delete().eq("id", productId);
     }
-    revalidateStorefront(body.slug);
+    revalidateStorefront(slug);
     return NextResponse.json({ ok: true, archived: (count ?? 0) > 0 });
   }
 

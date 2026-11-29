@@ -23,7 +23,7 @@ export default function OrderSuccess({
       )}
       <p className="mx-auto mt-3 max-w-md text-mud">
         {emailFailed
-          ? "Your order is saved, but the confirmation email could not be sent right now (check Resend domain/API key or email_logs in /admin/orders)."
+          ? "Your order is saved, but the confirmation email could not be sent right now. You can view your order status anytime in My orders."
           : "Your order has been recorded and a confirmation email is on its way."}
       </p>
       <div className="mt-8 flex justify-center gap-4">

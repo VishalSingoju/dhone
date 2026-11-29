@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { parseNonNegInt, parsePositiveRupeesToPaise } from "@/lib/admin-products";
 import { formatPaise } from "@/lib/cart";
 import type { Category, Product } from "@/lib/catalog";
 
@@ -13,9 +14,14 @@ export default function AdminProductsClient({
   initialProducts: Product[];
 }) {
   const router = useRouter();
+  const [products, setProducts] = useState<Product[]>(initialProducts);
   const [search, setSearch] = useState("");
   const [msg, setMsg] = useState("");
   const [showNew, setShowNew] = useState(false);
+
+  useEffect(() => {
+    setProducts(initialProducts);
+  }, [initialProducts]);
 
   const [newForm, setNewForm] = useState({
     name: "",
@@ -31,132 +37,223 @@ export default function AdminProductsClient({
     stockQty: "20",
   });
 
-  const filtered = initialProducts.filter((p) =>
+  const filtered = products.filter((p) =>
     (p.name + " " + p.category + " " + p.slug).toLowerCase().includes(search.toLowerCase())
   );
 
   async function createProduct(e: React.FormEvent) {
     e.preventDefault();
     setMsg("");
-    const pricePaise = Math.round(Number(newForm.priceRupees) * 100);
-    const res = await fetch("/api/admin/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newForm.name,
-        slug: newForm.slug,
-        category_id: newForm.category_id,
-        origin: newForm.origin,
-        certification: newForm.certification,
-        description: newForm.description,
-        emoji: newForm.emoji,
-        variant: {
-          sku: newForm.sku,
-          unit: newForm.unit,
-          price_paise: pricePaise,
-          stock_qty: Number(newForm.stockQty),
-        },
-      }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setMsg(data.error ?? "Failed to create product");
+    const pricePaise = parsePositiveRupeesToPaise(newForm.priceRupees);
+    if (pricePaise === null) {
+      setMsg("Price must be greater than ₹0.");
       return;
     }
-    setShowNew(false);
-    setMsg("Product created.");
-    router.refresh();
+    const stockQty = parseNonNegInt(newForm.stockQty);
+    if (stockQty === null) {
+      setMsg("Stock quantity must be a whole number 0 or greater.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newForm.name,
+          slug: newForm.slug,
+          category_id: newForm.category_id,
+          origin: newForm.origin,
+          certification: newForm.certification,
+          description: newForm.description,
+          emoji: newForm.emoji,
+          variant: {
+            sku: newForm.sku,
+            unit: newForm.unit,
+            price_paise: pricePaise,
+            stock_qty: stockQty,
+          },
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      if (!res.ok) {
+        setMsg(data.error ?? "Failed to create product");
+        if (res.status !== 401 && res.status !== 403) router.refresh();
+        return;
+      }
+      const cat = categories.find((c) => c.id === newForm.category_id);
+      if (data.id) {
+        setProducts((prev) => [
+          {
+            id: data.id!,
+            slug: newForm.slug.trim(),
+            name: newForm.name.trim(),
+            description: newForm.description,
+            origin: newForm.origin,
+            certification: newForm.certification,
+            tags: [],
+            emoji: newForm.emoji,
+            image_url: "",
+            bestseller: false,
+            status: "active",
+            category_id: newForm.category_id,
+            category: cat?.name ?? "",
+            category_slug: cat?.slug ?? "",
+            variants: [
+              {
+                id: data.id!,
+                product_id: data.id!,
+                sku: newForm.sku.trim().toUpperCase(),
+                unit: newForm.unit.trim(),
+                price_paise: pricePaise,
+                stock_qty: stockQty,
+                low_stock_at: 5,
+                sort_order: 1,
+                is_active: true,
+              },
+            ],
+          },
+          ...prev,
+        ]);
+      }
+      setShowNew(false);
+      setMsg("Product created.");
+      router.refresh();
+    } catch {
+      setMsg("Network error while creating product.");
+    }
   }
 
   async function updateStatus(p: Product, status: Product["status"]) {
     setMsg("");
-    const res = await fetch("/api/admin/products", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_product",
-        productId: p.id,
-        slug: p.slug,
-        fields: { status },
-      }),
-    });
-    if (res.ok) router.refresh();
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_product",
+          productId: p.id,
+          slug: p.slug,
+          fields: { status },
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setMsg(data.error ?? "Failed to update product status");
+        if (res.status !== 401 && res.status !== 403) router.refresh();
+        return;
+      }
+      setMsg("Product status updated.");
+      router.refresh();
+    } catch {
+      setMsg("Network error while updating product status.");
+      router.refresh();
+    }
   }
 
   async function adjustStock(variantId: string, delta: number, reason: "restock" | "adjustment") {
     setMsg("");
     const note = window.prompt(`Reason note for ${delta > 0 ? `+${delta}` : delta} stock change:`, reason);
     if (note === null) return;
-    const res = await fetch("/api/admin/stock", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ variantId, delta, reason, note }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setMsg(data.error ?? "Stock update failed");
-      return;
+    try {
+      const res = await fetch("/api/admin/stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ variantId, delta, reason, note }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setMsg(data.error ?? "Stock update failed");
+        if (res.status !== 401 && res.status !== 403) router.refresh();
+        return;
+      }
+      setMsg("Stock updated.");
+      router.refresh();
+    } catch {
+      setMsg("Network error while updating stock.");
     }
-    setMsg("Stock updated.");
-    router.refresh();
   }
 
   async function updateVariantPrice(variantId: string, slug: string, currentPaise: number) {
     const input = window.prompt("New price in ₹ (e.g. 249.00):", (currentPaise / 100).toFixed(2));
     if (input === null) return;
-    const paise = Math.round(Number(input) * 100);
-    if (!Number.isFinite(paise) || paise < 0) {
-      setMsg("Invalid price.");
+    setMsg("");
+    const paise = parsePositiveRupeesToPaise(input);
+    if (paise === null) {
+      setMsg("Price must be a valid amount greater than ₹0.");
       return;
     }
-    const res = await fetch("/api/admin/products", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_variant",
-        variantId,
-        slug,
-        variant: { price_paise: paise },
-      }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_variant",
+          variantId,
+          slug,
+          variant: { price_paise: paise },
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setMsg(data.error ?? "Failed to update price");
+        if (res.status !== 401 && res.status !== 403) router.refresh();
+        return;
+      }
       setMsg("Price updated.");
       router.refresh();
+    } catch {
+      setMsg("Network error while updating price.");
     }
   }
 
   async function addVariant(p: Product) {
+    setMsg("");
     const unit = window.prompt("Size / unit (e.g. 1 kg):");
-    if (!unit) return;
+    if (!unit || !unit.trim()) return;
     const sku = window.prompt("Unique SKU (e.g. DH-RICE-5KG):");
-    if (!sku) return;
+    if (!sku || !sku.trim()) return;
     const price = window.prompt("Price in ₹:", "100");
-    if (!price) return;
-    const stock = window.prompt("Initial stock quantity:", "10");
-    if (stock === null) return;
-
-    const res = await fetch("/api/admin/products", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "add_variant",
-        productId: p.id,
-        slug: p.slug,
-        variant: {
-          unit,
-          sku,
-          price_paise: Math.round(Number(price) * 100),
-          stock_qty: Math.max(0, Math.floor(Number(stock))),
-        },
-      }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setMsg(data.error ?? "Failed to add variant");
+    if (price === null) return;
+    const pricePaise = parsePositiveRupeesToPaise(price);
+    if (pricePaise === null) {
+      setMsg("Price must be a valid amount greater than ₹0.");
       return;
     }
-    setMsg("Variant added.");
-    router.refresh();
+    const stock = window.prompt("Initial stock quantity:", "10");
+    if (stock === null) return;
+    const stockQty = parseNonNegInt(stock);
+    if (stockQty === null) {
+      setMsg("Stock quantity must be a whole number 0 or greater.");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add_variant",
+          productId: p.id,
+          slug: p.slug,
+          variant: {
+            unit: unit.trim(),
+            sku: sku.trim(),
+            price_paise: pricePaise,
+            stock_qty: stockQty,
+          },
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setMsg(data.error ?? "Failed to add variant");
+        router.refresh();
+        return;
+      }
+      setMsg("Variant added.");
+      router.refresh();
+    } catch {
+      setMsg("Network error while adding variant.");
+    }
   }
 
   return (
@@ -223,6 +320,7 @@ export default function AdminProductsClient({
           <input
             required
             type="number"
+            min="0.01"
             step="0.01"
             placeholder="Price in ₹"
             value={newForm.priceRupees}
@@ -232,6 +330,8 @@ export default function AdminProductsClient({
           <input
             required
             type="number"
+            min="0"
+            step="1"
             placeholder="Initial stock"
             value={newForm.stockQty}
             onChange={(e) => setNewForm({ ...newForm, stockQty: e.target.value })}

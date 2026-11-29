@@ -8,6 +8,7 @@ export const metadata = { title: "My Account | Dhone" };
 export default async function AccountPage() {
   const { user, profile } = await getSessionUser();
   if (!user) redirect("/login?next=/account");
+  if (!profile?.phone?.trim()) redirect("/login?completePhone=1&next=/account");
 
   const supabase = createServerSupabase();
   if (!supabase) redirect("/login");

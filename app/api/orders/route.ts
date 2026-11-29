@@ -1,24 +1,14 @@
 import { NextResponse } from "next/server";
 import { DELIVERY_FEE_PAISE, FREE_DELIVERY_PAISE } from "@/lib/catalog";
-import { sendOrderConfirmation } from "@/lib/email";
+import {
+  extractClientIp,
+  orderRateLimiter,
+  validateOrderInput,
+  verifyTurnstileToken,
+} from "@/lib/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasAdminConfig } from "@/lib/supabase/config";
 import { createServerSupabase } from "@/lib/supabase/server";
-
-type OrderRequestBody = {
-  customerName?: string;
-  customerEmail?: string;
-  customerPhone?: string;
-  address?: {
-    line1?: string;
-    line2?: string;
-    city?: string;
-    state?: string;
-    postalCode?: string;
-  };
-  items?: { variantId?: string; qty?: number }[];
-  saveAddress?: boolean;
-};
 
 export async function POST(request: Request) {
   if (!hasAdminConfig()) {
@@ -28,44 +18,46 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: OrderRequestBody;
+  let rawBody: unknown;
   try {
-    body = await request.json();
+    rawBody = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const name = body.customerName?.trim() ?? "";
-  const email = body.customerEmail?.trim() ?? "";
-  const phone = body.customerPhone?.trim() ?? "";
-  const addr = body.address ?? {};
-  const line1 = addr.line1?.trim() ?? "";
-  const city = addr.city?.trim() ?? "";
-  const state = addr.state?.trim() ?? "";
-  const postalCode = addr.postalCode?.trim() ?? "";
+  const parsed = validateOrderInput(rawBody);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
 
-  if (!name || !email.includes("@") || !phone || !line1 || !city || !state || !postalCode) {
+  const valid = parsed.value;
+  const ip = extractClientIp(request.headers);
+
+  const turnstileToken =
+    typeof rawBody === "object" && rawBody !== null
+      ? (rawBody as { turnstileToken?: unknown }).turnstileToken
+      : undefined;
+  const turnstile = await verifyTurnstileToken({
+    token: turnstileToken,
+    secretKey: process.env.TURNSTILE_SECRET_KEY,
+    remoteIp: ip,
+  });
+  if (!turnstile.ok) {
     return NextResponse.json(
-      { error: "Please fill in your name, email, phone, and full delivery address." },
-      { status: 400 }
+      { error: turnstile.error },
+      { status: turnstile.status }
     );
   }
 
-  const items = Array.isArray(body.items)
-    ? body.items
-        .filter(
-          (i) =>
-            typeof i?.variantId === "string" &&
-            i.variantId.length > 0 &&
-            typeof i?.qty === "number" &&
-            Number.isFinite(i.qty) &&
-            Math.floor(i.qty) > 0
-        )
-        .map((i) => ({ variant_id: i.variantId!, qty: Math.floor(i.qty!) }))
-    : [];
-
-  if (items.length === 0) {
-    return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
+  const limit = orderRateLimiter.check(ip, valid.customerEmail);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: limit.reason ?? "Too many checkout attempts. Please try again shortly." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
   }
 
   const serverSupabase = createServerSupabase();
@@ -73,65 +65,63 @@ export async function POST(request: Request) {
   const userId = userRes?.data.user?.id ?? null;
 
   const admin = createAdminClient();
-  const cleanAddress = {
-    line1,
-    line2: addr.line2?.trim() ?? "",
-    city,
-    state,
-    postalCode,
-  };
-
   const { data, error } = await admin.rpc("place_order", {
     p_user_id: userId,
-    p_email: email,
-    p_name: name,
-    p_phone: phone,
-    p_address: cleanAddress,
-    p_items: items,
+    p_email: valid.customerEmail,
+    p_name: valid.customerName,
+    p_phone: valid.customerPhone,
+    p_address: valid.address,
+    p_items: valid.items,
     p_free_delivery_paise: FREE_DELIVERY_PAISE,
     p_delivery_fee_paise: DELIVERY_FEE_PAISE,
+    p_client_ip: ip,
   });
 
   if (error || !data) {
-    return NextResponse.json(
-      { error: error?.message ?? "Could not place order" },
-      { status: 400 }
-    );
+    const message = error?.message ?? "Could not place order";
+    if (message.includes("TOO_MANY_HOLDS:")) {
+      return NextResponse.json(
+        { error: message.replace(/^.*TOO_MANY_HOLDS:\s*/, "") },
+        { status: 429 }
+      );
+    }
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 
   const result = data as {
     order_id: string;
     order_number: string;
+    status: string;
+    hold_expires_at: string;
     subtotal_paise: number;
     delivery_paise: number;
     total_paise: number;
   };
 
-  if (userId && body.saveAddress) {
+  if (userId && valid.saveAddress) {
     await admin.from("addresses").insert({
       user_id: userId,
       label: "Checkout",
-      recipient_name: name,
-      phone,
-      line1: cleanAddress.line1,
-      line2: cleanAddress.line2,
-      city: cleanAddress.city,
-      state: cleanAddress.state,
-      postal_code: cleanAddress.postalCode,
+      recipient_name: valid.customerName,
+      phone: valid.customerPhone,
+      line1: valid.address.line1,
+      line2: valid.address.line2,
+      city: valid.address.city,
+      state: valid.address.state,
+      postal_code: valid.address.postalCode,
     });
   }
 
-  // Never fail a committed order if the email provider fails.
-  const emailResult = await sendOrderConfirmation(result.order_id);
-
   return NextResponse.json(
     {
+      ok: true,
       orderId: result.order_id,
       orderNumber: result.order_number,
+      status: result.status ?? "pending_payment",
+      holdExpiresAt: result.hold_expires_at,
       subtotalPaise: result.subtotal_paise,
       deliveryPaise: result.delivery_paise,
       totalPaise: result.total_paise,
-      emailSent: emailResult.ok,
     },
     { status: 201 }
   );

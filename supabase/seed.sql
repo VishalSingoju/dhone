@@ -39,33 +39,33 @@ on conflict (slug) do update
       emoji = excluded.emoji,
       bestseller = excluded.bestseller;
 
--- Seed two pack sizes per product (prices in paise; adjust INR prices in /admin)
+-- Seed two pack sizes per product (realistic INR prices in paise)
 with prod as (select id, slug from public.products)
 insert into public.product_variants (product_id, sku, unit, price_paise, stock_qty, low_stock_at, sort_order)
 select prod.id, v.sku, v.unit, v.price_paise, v.stock_qty, v.low_stock_at, v.sort_order
 from (values
-  ('organic-brown-rice', 'DH-RICE-1KG', '1 kg', 10000, 30, 5, 1),
-  ('organic-brown-rice', 'DH-RICE-2KG', '2 kg', 19000, 15, 5, 2),
-  ('wild-forest-honey', 'DH-HONEY-500G', '500 g', 1290, 25, 5, 1),
-  ('wild-forest-honey', 'DH-HONEY-1KG', '1 kg', 2400, 12, 4, 2),
-  ('cold-pressed-mustard-oil', 'DH-OIL-1L', '1 L', 980, 20, 5, 1),
-  ('cold-pressed-mustard-oil', 'DH-OIL-2L', '2 L', 1850, 10, 3, 2),
-  ('turmeric-powder', 'DH-TURM-200G', '200 g', 420, 40, 8, 1),
-  ('turmeric-powder', 'DH-TURM-500G', '500 g', 950, 20, 5, 2),
-  ('a2-desi-ghee', 'DH-GHEE-500ML', '500 ml', 1850, 18, 5, 1),
-  ('a2-desi-ghee', 'DH-GHEE-1L', '1 L', 3500, 8, 3, 2),
-  ('organic-toor-dal', 'DH-DAL-1KG', '1 kg', 590, 35, 6, 1),
-  ('organic-toor-dal', 'DH-DAL-2KG', '2 kg', 1120, 15, 5, 2),
-  ('green-tea-leaves', 'DH-TEA-100G', '100 g', 840, 25, 5, 1),
-  ('green-tea-leaves', 'DH-TEA-250G', '250 g', 1950, 12, 4, 2),
-  ('raw-almonds', 'DH-ALM-500G', '500 g', 1120, 22, 5, 1),
-  ('raw-almonds', 'DH-ALM-1KG', '1 kg', 2100, 10, 4, 2),
-  ('organic-jaggery', 'DH-JAG-500G', '500 g', 360, 30, 6, 1),
-  ('organic-jaggery', 'DH-JAG-1KG', '1 kg', 680, 15, 5, 2),
-  ('baby-spinach', 'DH-SPIN-250G', '250 g', 250, 4, 5, 1),
-  ('baby-spinach', 'DH-SPIN-500G', '500 g', 480, 8, 5, 2),
-  ('black-pepper-whole', 'DH-PEP-100G', '100 g', 550, 28, 5, 1),
-  ('black-pepper-whole', 'DH-PEP-250G', '250 g', 1280, 12, 4, 2)
+  ('organic-brown-rice', 'DH-RICE-1KG', '1 kg', 14500, 30, 5, 1),
+  ('organic-brown-rice', 'DH-RICE-2KG', '2 kg', 27500, 15, 5, 2),
+  ('wild-forest-honey', 'DH-HONEY-500G', '500 g', 42000, 25, 5, 1),
+  ('wild-forest-honey', 'DH-HONEY-1KG', '1 kg', 79000, 12, 4, 2),
+  ('cold-pressed-mustard-oil', 'DH-OIL-1L', '1 L', 32000, 20, 5, 1),
+  ('cold-pressed-mustard-oil', 'DH-OIL-2L', '2 L', 61000, 10, 3, 2),
+  ('turmeric-powder', 'DH-TURM-200G', '200 g', 12000, 40, 8, 1),
+  ('turmeric-powder', 'DH-TURM-500G', '500 g', 27500, 20, 5, 2),
+  ('a2-desi-ghee', 'DH-GHEE-500ML', '500 ml', 85000, 18, 5, 1),
+  ('a2-desi-ghee', 'DH-GHEE-1L', '1 L', 162000, 8, 3, 2),
+  ('organic-toor-dal', 'DH-DAL-1KG', '1 kg', 19500, 35, 6, 1),
+  ('organic-toor-dal', 'DH-DAL-2KG', '2 kg', 37500, 15, 5, 2),
+  ('green-tea-leaves', 'DH-TEA-100G', '100 g', 24000, 25, 5, 1),
+  ('green-tea-leaves', 'DH-TEA-250G', '250 g', 56000, 12, 4, 2),
+  ('raw-almonds', 'DH-ALM-500G', '500 g', 48000, 22, 5, 1),
+  ('raw-almonds', 'DH-ALM-1KG', '1 kg', 92000, 10, 4, 2),
+  ('organic-jaggery', 'DH-JAG-500G', '500 g', 9500, 30, 6, 1),
+  ('organic-jaggery', 'DH-JAG-1KG', '1 kg', 17500, 15, 5, 2),
+  ('baby-spinach', 'DH-SPIN-250G', '250 g', 6000, 4, 5, 1),
+  ('baby-spinach', 'DH-SPIN-500G', '500 g', 11000, 8, 5, 2),
+  ('black-pepper-whole', 'DH-PEP-100G', '100 g', 18000, 28, 5, 1),
+  ('black-pepper-whole', 'DH-PEP-250G', '250 g', 42000, 12, 4, 2)
 ) as v(slug, sku, unit, price_paise, stock_qty, low_stock_at, sort_order)
 join prod on prod.slug = v.slug
 on conflict (sku) do nothing;
